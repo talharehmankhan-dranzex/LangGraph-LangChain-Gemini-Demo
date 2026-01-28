@@ -1,0 +1,24 @@
+{
+  "name": "weaviate-langgraph-gemini-system",
+  "version": "1.0.0",
+  "description": "Node.js demo using Weaviate (Docker), LangGraph, LangChain, and Google Gemini.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "init:weaviate": "node src/initWeaviate.js",
+    "server": "node src/server.js"
+  },
+  "dependencies": {
+    "@langchain/google-genai": "^0.0.20",
+    "@langchain/langgraph": "^0.0.22",
+    "@langchain/core": "^0.2.0",
+    "langchain": "^0.2.0",
+    "weaviate-ts-client": "^1.0.0",
+    "dotenv": "^16.4.0",
+    "express": "^4.21.2",
+    "cors": "^2.8.5"
+  }
+}
+
+

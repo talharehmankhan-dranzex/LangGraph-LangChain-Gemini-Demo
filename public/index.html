@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Weaviate + LangGraph + Gemini Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Simple modern styling -->
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #030712;
+        --card: #020617;
+        --card-alt: #020617;
+        --border: #1f2937;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.15);
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --danger: #f97373;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+          sans-serif;
+        background: radial-gradient(circle at top, #0f172a, #020617 55%);
+        color: var(--text);
+      }
+      .shell {
+        min-height: 100vh;
+        display: flex;
+        align-items: stretch;
+        justify-content: center;
+        padding: 32px 16px;
+      }
+      .app {
+        width: 100%;
+        max-width: 1120px;
+        background: rgba(15, 23, 42, 0.8);
+        backdrop-filter: blur(18px);
+        border-radius: 24px;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        box-shadow: 0 24px 80px rgba(15, 23, 42, 0.85);
+        padding: 24px 28px 28px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr);
+        gap: 24px;
+      }
+      @media (max-width: 900px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      .title {
+        font-size: 1.2rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .title-pill {
+        font-size: 0.75rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: var(--muted);
+      }
+      .badge-stack {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .badge {
+        font-size: 0.7rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: var(--muted);
+      }
+      .panel {
+        border-radius: 18px;
+        padding: 16px 16px 18px;
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        background: radial-gradient(circle at top left, #020617, #020617 52%);
+      }
+      .panel + .panel {
+        margin-top: 10px;
+      }
+      .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 8px;
+      }
+      .panel-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.13em;
+        color: var(--muted);
+      }
+      .panel-subtitle {
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      textarea {
+        width: 100%;
+        min-height: 80px;
+        max-height: 180px;
+        resize: vertical;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: rgba(15, 23, 42, 0.9);
+        color: var(--text);
+        padding: 10px 12px;
+        font-size: 0.9rem;
+        line-height: 1.35;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      textarea:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+      }
+      .controls {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 10px;
+        gap: 10px;
+      }
+      .hint {
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .button {
+        border-radius: 999px;
+        padding: 7px 16px;
+        border: none;
+        background: linear-gradient(135deg, #38bdf8, #6366f1);
+        color: white;
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        box-shadow: 0 10px 30px rgba(37, 99, 235, 0.45);
+        transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.08s;
+      }
+      .button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 14px 36px rgba(37, 99, 235, 0.65);
+      }
+      .button:active {
+        transform: translateY(0);
+        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+      }
+      .button[disabled] {
+        opacity: 0.6;
+        cursor: default;
+        box-shadow: none;
+      }
+      .status {
+        font-size: 0.75rem;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+      .answer-body {
+        font-size: 0.86rem;
+        color: var(--text);
+        white-space: pre-wrap;
+      }
+      .answer-body strong {
+        color: #f9fafb;
+      }
+      .refs-list {
+        list-style: none;
+        margin: 6px 0 0;
+        padding: 0;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .refs-list li {
+        margin-bottom: 2px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.5);
+        font-size: 0.7rem;
+      }
+      .chart-wrapper {
+        width: 100%;
+        padding: 10px;
+        border-radius: 14px;
+        background: radial-gradient(circle at top left, #020617, #020617 55%);
+        border: 1px solid rgba(31, 41, 55, 0.9);
+      }
+      .chart-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 6px;
+      }
+      .chart-title {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .error {
+        margin-top: 6px;
+        font-size: 0.78rem;
+        color: var(--danger);
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", "Courier New", monospace;
+      }
+    </style>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="app">
+        <!-- Left column: query + answer -->
+        <div>
+          <div class="header">
+            <div class="title">
+              Agent Console
+              <span class="title-pill">Weaviate · LangGraph · Gemini</span>
+            </div>
+            <div class="badge-stack">
+              <span class="badge">RAG</span>
+              <span class="badge">Chart.js</span>
+              <span class="badge">Multi-tenant</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">PROMPT</div>
+              <div class="panel-subtitle">Ask for charts, reports, or both</div>
+            </div>
+            <textarea
+              id="question"
+              placeholder="E.g. Create a bar chart of Q1 2024 sales by region and explain what the report says about overall performance."
+            ></textarea>
+            <div class="controls">
+              <div class="hint">
+                The delegating agent may call both the Chart.js tool and RAG agent
+                for a single question.
+              </div>
+              <button id="askBtn" class="button">
+                <span>Run Agent</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </div>
+            <div id="error" class="error" style="display: none"></div>
+          </div>
+
+          <div class="panel" style="margin-top: 12px">
+            <div class="panel-header">
+              <div class="panel-title">ANSWER</div>
+              <div class="status" id="status">
+                <span class="dot" style="display: none" id="statusDot"></span>
+                <span id="statusText">Idle</span>
+              </div>
+            </div>
+            <div id="answer" class="answer-body">
+              Ask a question on the left to see the delegating agent’s response
+              here. The agent may combine direct LLM answers, chart configs and
+              RAG references in a single response.
+            </div>
+            <ul id="refs" class="refs-list"></ul>
+          </div>
+        </div>
+
+        <!-- Right column: chart + references -->
+        <div>
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">CHART</div>
+              <div class="panel-subtitle">Rendered from Chart.js config</div>
+            </div>
+            <div class="chart-wrapper">
+              <div class="chart-header">
+                <div class="chart-title">Chart.js Preview</div>
+                <div id="chartMeta" class="panel-subtitle"></div>
+              </div>
+              <canvas id="chartCanvas" height="160"></canvas>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top: 12px">
+            <div class="panel-header">
+              <div class="panel-title">RAG SOURCES</div>
+              <div class="panel-subtitle">File &amp; page references</div>
+            </div>
+            <div id="ragSummary" class="panel-subtitle" style="margin-bottom: 6px">
+              No RAG data yet. Ask something about the report or onboarding guide.
+            </div>
+            <ul id="ragList" class="refs-list"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const questionEl = document.getElementById("question");
+      const askBtn = document.getElementById("askBtn");
+      const statusDot = document.getElementById("statusDot");
+      const statusText = document.getElementById("statusText");
+      const answerEl = document.getElementById("answer");
+      const refsEl = document.getElementById("refs");
+      const chartMetaEl = document.getElementById("chartMeta");
+      const ragSummaryEl = document.getElementById("ragSummary");
+      const ragListEl = document.getElementById("ragList");
+      const errorEl = document.getElementById("error");
+      const chartCanvas = document.getElementById("chartCanvas");
+
+      let chart;
+
+      function setStatus(text, loading) {
+        statusText.textContent = text;
+        statusDot.style.display = loading ? "inline-block" : "none";
+      }
+
+      function setError(msg) {
+        if (!msg) {
+          errorEl.style.display = "none";
+          errorEl.textContent = "";
+        } else {
+          errorEl.style.display = "block";
+          errorEl.textContent = msg;
+        }
+      }
+
+      function renderChart(config, question) {
+        if (!chartCanvas || !window.Chart) return;
+        if (chart) {
+          chart.destroy();
+        }
+        const ctx = chartCanvas.getContext("2d");
+        chart = new Chart(ctx, config);
+        chartMetaEl.textContent = question
+          ? "Generated for: “" + question + "”"
+          : "";
+      }
+
+      function renderRag(ragObject) {
+        if (!ragObject) {
+          ragSummaryEl.textContent =
+            "No RAG data available for this query. Ask about the report or onboarding guide.";
+          ragListEl.innerHTML = "";
+          return;
+        }
+
+        const { fileOrder = [], items = [] } = ragObject;
+        ragSummaryEl.textContent =
+          fileOrder.length > 0
+            ? "Files used: " + fileOrder.join(", ")
+            : "No files referenced.";
+
+        ragListEl.innerHTML = "";
+        items.forEach((item) => {
+          const li = document.createElement("li");
+          const refs = (item.references || []).join(", ");
+          li.innerHTML = `
+            <span class="chip">
+              <code>${item.fileId || "?"}</code>
+              <span>pages: ${(item.pages || []).join(", ") || "-"}</span>
+            </span>
+            ${
+              refs
+                ? ' — <span style="color: var(--muted)">refs: ' +
+                  refs +
+                  "</span>"
+                : ""
+            }
+          `;
+          ragListEl.appendChild(li);
+        });
+      }
+
+      async function callAgent(question) {
+        const res = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(
+            "API error " + res.status + ": " + (text || res.statusText)
+          );
+        }
+        return res.json();
+      }
+
+      askBtn.addEventListener("click", async () => {
+        const question = questionEl.value.trim();
+        if (!question) {
+          setError("Please enter a question.");
+          return;
+        }
+        setError(null);
+        askBtn.disabled = true;
+        setStatus("Running delegating agent…", true);
+        answerEl.textContent = "";
+        refsEl.innerHTML = "";
+
+        try {
+          const result = await callAgent(question);
+
+          // Answer text
+          answerEl.textContent = result.answer || "(No answer returned.)";
+
+          // Data objects
+          const data = Array.isArray(result.data) ? result.data : [];
+          const chartObj = data.find((d) => d && d.type === "chart");
+          const ragObj = data.find((d) => d && d.type === "rag");
+
+          // Chart
+          if (chartObj && chartObj.config) {
+            renderChart(chartObj.config, question);
+          } else {
+            renderChart(
+              {
+                type: "bar",
+                data: {
+                  labels: [],
+                  datasets: [],
+                },
+                options: {},
+              },
+              ""
+            );
+            chartMetaEl.textContent = "No chart generated for this query.";
+          }
+
+          // RAG references
+          renderRag(ragObj);
+
+          // Quick inline ref summary under the answer
+          const allRefs =
+            ragObj && Array.isArray(ragObj.items)
+              ? ragObj.items.flatMap((i) => i.references || [])
+              : [];
+          refsEl.innerHTML = "";
+          if (allRefs.length) {
+            const li = document.createElement("li");
+            li.innerHTML =
+              "<strong>All references:</strong> " + allRefs.join(", ");
+            refsEl.appendChild(li);
+          }
+
+          setStatus("Done", false);
+        } catch (err) {
+          console.error(err);
+          setError(err.message || "Unexpected error calling /api/agent.");
+          setStatus("Error", false);
+        } finally {
+          askBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
+
+
